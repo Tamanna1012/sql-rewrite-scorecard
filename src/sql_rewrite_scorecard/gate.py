@@ -41,6 +41,7 @@ from sql_rewrite_scorecard.rewrite_rules import (
 )
 from sql_rewrite_scorecard.rule09_coalesce import check_rule09_coalesce_add
 from sql_rewrite_scorecard.rule13_min_limit import check_rule13_min_limit
+from sql_rewrite_scorecard.rule_sum import check_rule14_sum_of_addition
 from sql_rewrite_scorecard.tokens import (
     extract_clause_slices,
     find_matching_paren,
@@ -134,6 +135,8 @@ def _scan_block_extra_rules(
             findings.extend(check_rule12_avg(conn, branch_unwrapped, node, tables, columns, **ctx))
         if "rule13" in active_rules:
             findings.extend(check_rule13_min_limit(conn, branch_unwrapped, node, tables, columns, **ctx))
+        if "rule14" in active_rules:
+            findings.extend(check_rule14_sum_of_addition(conn, branch_unwrapped, node, tables, columns, **ctx))
 
         idx = 0
         end = len(branch_unwrapped)
