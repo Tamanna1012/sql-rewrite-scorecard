@@ -83,6 +83,26 @@ def _judge(
     return labels, problem
 
 
+def _iter_sum_arg_slices(branch_tokens: list[Token]) -> list[list[Token]]:
+    """Return argument token slices for top-level SUM(...) calls outside subqueries."""
+    slices: list[list[Token]] = []
+    pos = 0
+    limit = len(branch_tokens)
+    while pos < limit:
+        if is_punct(branch_tokens, pos, "("):
+            close = find_matching_paren(branch_tokens, pos)
+            if is_subquery_tokens(branch_tokens[pos + 1 : close]):
+                pos = close + 1
+                continue
+        if is_word(branch_tokens, pos, "SUM") and is_punct(branch_tokens, pos + 1, "("):
+            close = find_matching_paren(branch_tokens, pos + 1)
+            slices.append(branch_tokens[pos + 2 : close])
+            pos = close + 1
+            continue
+        pos += 1
+    return slices
+
+
 def check_rule14_sum_of_addition(
     conn: sqlite3.Connection,
     branch_tokens: list[Token],
@@ -97,20 +117,7 @@ def check_rule14_sum_of_addition(
 ) -> list[QueryFinding]:
     """Check Rule 14: SUM(a + b) equivalence to SUM(a) + SUM(b)."""
     findings: list[QueryFinding] = []
-    idx = 0
-    end = len(branch_tokens)
-    while idx < end:
-        if is_punct(branch_tokens, idx, "("):
-            close_idx = find_matching_paren(branch_tokens, idx)
-            if is_subquery_tokens(branch_tokens[idx + 1 : close_idx]):
-                idx = close_idx + 1
-                continue
-        if not (is_word(branch_tokens, idx, "SUM") and is_punct(branch_tokens, idx + 1, "(")):
-            idx += 1
-            continue
-        close_idx = find_matching_paren(branch_tokens, idx + 1)
-        arg_tokens = branch_tokens[idx + 2 : close_idx]
-        idx = close_idx + 1
+    for arg_tokens in _iter_sum_arg_slices(branch_tokens):
         if is_word(arg_tokens, 0, "DISTINCT"):
             continue
         if is_word(arg_tokens, 0, "ALL"):
