@@ -588,6 +588,42 @@ class TestRewriteRules(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_rule14_sum_of_addition(self) -> None:
+        conn = multi_rule_schema_conn()
+        try:
+            sound = scan_sql_text(conn, "SELECT SUM(m.x + m.id) FROM m", rules="rule14")
+            self.assertEqual(len(sound), 1)
+            self.assertTrue(sound[0].allowed)
+            self.assertEqual(sound[0].rule, "rule14")
+            self.assertEqual(sound[0].lean_theorem, "")
+            self.assertEqual(sound[0].display_expression(), "SUM(m.x + m.id)")
+
+            nullable = scan_sql_text(conn, "SELECT SUM(m.x + m.note) FROM m", rules="rule14")
+            self.assertEqual(len(nullable), 1)
+            self.assertFalse(nullable[0].allowed)
+            self.assertIn("m.note is nullable", nullable[0].reason)
+
+            outer_ext = scan_sql_text(conn, "SELECT SUM(s.id + m.x) FROM s LEFT JOIN m ON s.id = m.id", rules="rule14")
+            self.assertEqual(len(outer_ext), 1)
+            self.assertFalse(outer_ext[0].allowed)
+            self.assertIn("outer join", outer_ext[0].reason)
+
+            hidden = scan_sql_text(
+                conn, "WITH c AS (SELECT x FROM m) SELECT SUM(c.x + c.x) FROM c", rules="rule14"
+            )
+            self.assertEqual(len(hidden), 1)
+            self.assertFalse(hidden[0].allowed)
+
+            blocked = scan_sql_text(conn, "SELECT SUM(m.x * 2 + 1), SUM((m.x + m.note) + 1) FROM m", rules="rule14")
+            self.assertEqual([item.allowed for item in blocked], [False, False])
+
+            ignored = scan_sql_text(
+                conn, "SELECT SUM(m.note), SUM(+m.note), SUM(DISTINCT m.x + m.note), SUM(1 + 2) FROM m", rules="rule14"
+            )
+            self.assertEqual(ignored, [])
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()
