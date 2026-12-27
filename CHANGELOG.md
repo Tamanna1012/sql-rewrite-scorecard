@@ -4,6 +4,9 @@ All notable changes to `sql-rewrite-scorecard` are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Rule 14 checks `SUM(a + b)` vs `SUM(a) + SUM(b)` on nullable and outer-joined columns (#24). Its Lean theorem is not written yet.
+
 ## [1.6.0] - 2026-12-27
 
 ### Added
